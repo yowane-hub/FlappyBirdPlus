@@ -26,9 +26,9 @@ public class Niveau{
             return new Niveau(
                 1,
                 "Plaine ensoleillee",
-                10,
+                4,
                 2.0,
-                150,
+                200,
                 new Color(112, 197, 206),
                 new Color(222, 216, 149),
                 new Color(115, 191, 46)

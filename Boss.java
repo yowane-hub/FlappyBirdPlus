@@ -1,6 +1,7 @@
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Polygon;
 
 // Boss hérite de ObjetJeu : représente l'ennemi à vaincre à la fin d'un niveau
 public class Boss extends ObjetJeu {
@@ -96,12 +97,28 @@ public class Boss extends ObjetJeu {
         int px = (int) this.x;
         int py = (int) this.y;
 
-        // Corps du boss (violet foncé / cramoisi)
+        // 1. Bec / museau pointé vers la gauche (vers l'oiseau du joueur)
+        int[] becX = { px + 4, px - 14, px + 4 };
+        int[] becY = { py + 24, py + 32, py + 40 };
+        Polygon becBoss = new Polygon(becX, becY, 3);
+
+        g.setColor(new Color(255, 165, 0));
+        g.fillPolygon(becBoss);
+        g.setColor(Color.BLACK);
+        g.drawPolygon(becBoss);
+
+        //  Corps ovale du boss-oiseau (plus rond qu'un carré)
         g.setColor(new Color(155, 45, 95));
-        g.fillRoundRect(px, py, this.largeur, this.hauteur, 16, 16);
+        g.fillOval(px, py, this.largeur, this.hauteur);
 
         g.setColor(Color.BLACK);
-        g.drawRoundRect(px, py, this.largeur, this.hauteur, 16, 16);
+        g.drawOval(px, py, this.largeur, this.hauteur);
+
+        //  Aile du boss sur le côté droit de son corps
+        g.setColor(new Color(120, 30, 72));
+        g.fillOval(px + 34, py + 22, 24, 18);
+        g.setColor(Color.BLACK);
+        g.drawOval(px + 34, py + 22, 24, 18);
 
         // Œil menaçant tourné vers la gauche (vers l'oiseau)
         g.setColor(Color.WHITE);

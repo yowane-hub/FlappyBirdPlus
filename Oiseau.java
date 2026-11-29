@@ -1,5 +1,6 @@
 import java.awt.Color;
 import java.awt.Graphics;
+import java.awt.Polygon;
 
 // Oiseau hérite de ObjetJeu : il possède déjà x, y, largeur, hauteur et leurs getters.
 public class Oiseau extends ObjetJeu {
@@ -123,6 +124,16 @@ public class Oiseau extends ObjetJeu {
 
         int px = (int) this.x;
         int py = (int) this.y;
+
+        // Bec (triangle pointé vers la droite) placé à l'avant droit de la tête
+        int[] becX = { px + this.largeur - 3, px + this.largeur + 8, px + this.largeur - 3 };
+        int[] becY = { py + 8, py + 12, py + 16 };
+        Polygon bec = new Polygon(becX, becY, 3);
+
+        g.setColor(new Color(255, 140, 0));
+        g.fillPolygon(bec);
+        g.setColor(Color.BLACK);
+        g.drawPolygon(bec);
 
         // Corps de l'oiseau (jaune vif en temps normal, jaune clair pendant l'invincibilité)
         g.setColor(estInvincible() ? new Color(255, 240, 120) : Color.YELLOW);
