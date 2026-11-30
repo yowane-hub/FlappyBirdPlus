@@ -77,8 +77,8 @@ Sinon, installez-le :
 ### 2. Récupérer le projet
 
 ```bash
-git clone https://github.com/VOTRE_PSEUDO/flappy_bird.git
-cd flappy_bird
+git clone https://github.com/yowane-hub/FlappyBirdPlus.git
+cd FlappyBirdPlus
 ```
 
 Ou téléchargez le ZIP via le bouton vert **Code → Download ZIP** sur GitHub, puis décompressez-le.
@@ -110,7 +110,7 @@ java -jar FlappyBirdPlus.jar
 ## 🗂️ Structure du projet
 
 ```
-flappy_bird/
+FlappyBirdPlus/
 ├── ObjetJeu.java                 # Classe abstraite parente (position, taille, hitbox)
 ├── Oiseau.java                   # Le joueur : physique, vies, pièces, bonus
 ├── PaireTuyaux.java              # Obstacle : tuyau haut + tuyau bas + pièce
@@ -219,8 +219,4 @@ Il est chargé au démarrage et écrit à la fin d'une partie ou en appuyant sur
 
 ## 👤 Auteur
 
-Projet développé par **VOTRE NOM** — [@VOTRE_PSEUDO](https://github.com/VOTRE_PSEUDO)
-
-## 📄 Licence
-
-Ce projet est distribué sous licence **MIT**. Voir le fichier `LICENSE`.
+Projet développé par **Yowane** — [@yowane-hub](https://github.com/yowane-hub)
