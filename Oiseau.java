@@ -1,5 +1,7 @@
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Polygon;
 
 // Oiseau hérite de ObjetJeu : il possède déjà x, y, largeur, hauteur et leurs getters.
@@ -19,6 +21,9 @@ public class Oiseau extends ObjetJeu {
     // Tant que framesInvincibilite > 0, l'oiseau ne perd pas de vie sur un choc.
     private int framesInvincibilite;
 
+    private boolean aBouclier;
+    private int framesAimant;        // ~300 frames = 5 secondes
+
     // Constructeur : initialise l'oiseau à la position (x, y) avec sa taille (34x24)
     public Oiseau(double x, double y) {
         super(x, y, 34, 24);
@@ -26,6 +31,8 @@ public class Oiseau extends ObjetJeu {
         this.vies = 3;
         this.pieces = 0;
         this.framesInvincibilite = 0;
+        this.aBouclier = false;
+        this.framesAimant = 0;
     }
 
     // Retourne le nombre de vies restantes
@@ -46,6 +53,36 @@ public class Oiseau extends ObjetJeu {
     // Active 2 secondes d'invincibilité (120 frames à ~60 FPS) après un choc
     public void activerInvincibiliteDeuxSecondes() {
         this.framesInvincibilite = 120;
+    }
+
+    public boolean aBouclier() {
+        return this.aBouclier;
+    }
+
+    public void activerBouclier() {
+        this.aBouclier = true;
+    }
+
+    // Consomme le bouclier lors d'un choc et renvoie true si l'impact a été bloqué
+    public boolean consommerBouclier() {
+        if (this.aBouclier) {
+            this.aBouclier = false;
+            activerInvincibiliteDeuxSecondes();
+            return true;
+        }
+        return false;
+    }
+
+    public boolean aAimantActif() {
+        return this.framesAimant > 0;
+    }
+
+    public int getFramesAimant() {
+        return this.framesAimant;
+    }
+
+    public void activerAimantCinqSecondes() {
+        this.framesAimant = 300;
     }
 
     // Tente de dépenser un certain nombre de pièces (ex. 20 pièces pour "Continuer").
@@ -92,6 +129,10 @@ public class Oiseau extends ObjetJeu {
         // Si l'oiseau est invincible, on réduit son compteur de 1 à chaque image
         if (this.framesInvincibilite > 0) {
             this.framesInvincibilite--;
+        }
+
+        if (this.framesAimant > 0) {
+            this.framesAimant--;
         }
 
         // Gravité : la vitesse vers le bas augmente, puis la position Y change
@@ -148,5 +189,15 @@ public class Oiseau extends ObjetJeu {
         g.fillOval(px + this.largeur - 12, py + 5, 7, 7);
         g.setColor(Color.BLACK);
         g.fillOval(px + this.largeur - 9, py + 7, 3, 3);
+
+        // Halo de bouclier si actif
+        if (this.aBouclier) {
+            if (g instanceof Graphics2D) {
+                Graphics2D g2 = (Graphics2D) g;
+                g2.setStroke(new BasicStroke(2.0f));
+                g2.setColor(new Color(70, 180, 255));
+                g2.drawOval(px - 5, py - 5, this.largeur + 10, this.hauteur + 10);
+            }
+        }
     }
 }

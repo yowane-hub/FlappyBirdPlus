@@ -15,7 +15,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 
-// PanneauJeu coordonne l'affichage, les entrées, les niveaux et le combat contre le boss
+// PanneauJeu coordonne la fenêtre, la boucle de jeu, les niveaux, le boss et les bonus
 public class PanneauJeu extends JPanel implements ActionListener {
 
     public static final int LARGEUR_ECRAN = 480;
@@ -34,14 +34,19 @@ public class PanneauJeu extends JPanel implements ActionListener {
     private Niveau niveauActuel;
     private int tuyauxPassesNiveau;
 
-    // Variables dédiées au combat de fin de niveau contre le boss
     private boolean combatBoss;
     private Boss bossActuel;
     private ArrayList<Projectile> projectiles;
 
     private Oiseau oiseau;
     private ArrayList<PaireTuyaux> tuyaux;
+    private ArrayList<Bonus> bonusListe;
     private Random random;
+
+    // Durée restante du bonus Ralentissement (~300 frames = 5 secondes)
+    private int framesRalentissement;
+    // Compte à rebours avant l'apparition d'un prochain bonus
+    private int framesAvantProchainBonus;
 
     private double solX;
     private int score;
@@ -63,6 +68,7 @@ public class PanneauJeu extends JPanel implements ActionListener {
         this.random = new Random();
         this.tuyaux = new ArrayList<>();
         this.projectiles = new ArrayList<>();
+        this.bonusListe = new ArrayList<>();
         this.meilleurScore = 0;
 
         this.boutonContinuer = new Rectangle(115, 415, 250, 44);
@@ -122,13 +128,16 @@ public class PanneauJeu extends JPanel implements ActionListener {
         this.boucleJeu.start();
     }
 
-    // Initialise une nouvelle partie au Niveau 1 sans boss actif
     private void demarrerNouvellePartie() {
         this.niveauActuel = Niveau.pourNumero(1);
         this.tuyauxPassesNiveau = 0;
         this.combatBoss = false;
         this.bossActuel = null;
         this.projectiles.clear();
+        this.bonusListe.clear();
+
+        this.framesRalentissement = 0;
+        this.framesAvantProchainBonus = 240; // ~4 secondes avant le premier bonus
 
         this.oiseau = new Oiseau(110.0, 250.0);
         this.oiseau.reinitialiserPourNouvellePartie(110.0, 250.0);
@@ -149,10 +158,50 @@ public class PanneauJeu extends JPanel implements ActionListener {
         }
     }
 
-    // Lance l'affrontement contre le boss du niveau actuel
-    private void démarrerCombatBoss() {
+    // Crée aléatoirement un bonus (BOUCLIER, AIMANT ou RALENTISSEMENT) à droite de l'écran
+    private void faireApparaitreBonus() {
+        int hauteurZoneJeu = HAUTEUR_ECRAN - HAUTEUR_SOL;
+        int yBonus = 80 + this.random.nextInt(Math.max(1, hauteurZoneJeu - 160));
+
+        int choix = this.random.nextInt(3);
+        Bonus.TypeBonus typeChoisi;
+        if (choix == 0) {
+            typeChoisi = Bonus.TypeBonus.BOUCLIER;
+        } else {
+            if (choix == 1) {
+                typeChoisi = Bonus.TypeBonus.AIMANT;
+            } else {
+                typeChoisi = Bonus.TypeBonus.RALENTISSEMENT;
+            }
+        }
+
+        Bonus nouveauBonus = new Bonus(typeChoisi, LARGEUR_ECRAN + 20, yBonus, 2.2);
+        this.bonusListe.add(nouveauBonus);
+        this.framesAvantProchainBonus = 360 + this.random.nextInt(180); // ~6 à 9 secondes
+    }
+
+    // Applique l'effet immédiat ou temporaire du bonus ramassé
+    private void appliquerBonus(Bonus.TypeBonus type) {
+        if (type == Bonus.TypeBonus.BOUCLIER) {
+            this.oiseau.activerBouclier();
+            this.dernierBonusTexte = "Bonus : Bouclier actif !";
+            this.compteurMessageBonus = 55;
+        } else {
+            if (type == Bonus.TypeBonus.AIMANT) {
+                this.oiseau.activerAimantCinqSecondes();
+                this.dernierBonusTexte = "Bonus : Aimant (5s) !";
+                this.compteurMessageBonus = 55;
+            } else {
+                this.framesRalentissement = 300; // ~5 secondes
+                this.dernierBonusTexte = "Bonus : Ralentissement (5s) !";
+                this.compteurMessageBonus = 55;
+            }
+        }
+    }
+
+    private void demarrerCombatBoss() {
         this.combatBoss = true;
-        this.tuyaux.clear(); // On vide les tuyaux pendant le combat contre le boss
+        this.tuyaux.clear();
         this.projectiles.clear();
         int hauteurZoneJeu = HAUTEUR_ECRAN - HAUTEUR_SOL;
         this.bossActuel = new Boss(this.niveauActuel.getNumero(), hauteurZoneJeu);
@@ -161,7 +210,6 @@ public class PanneauJeu extends JPanel implements ActionListener {
         this.compteurMessageBonus = 75;
     }
 
-    // Passe au niveau suivant et réinitialise l'état du boss
     private void passerAuNiveauSuivant() {
         int prochainNumero = this.niveauActuel.getNumero() + 1;
         this.niveauActuel = Niveau.pourNumero(prochainNumero);
@@ -170,7 +218,6 @@ public class PanneauJeu extends JPanel implements ActionListener {
         this.bossActuel = null;
         this.projectiles.clear();
 
-        // Recrée les tuyaux du nouveau niveau
         for (int i = 0; i < 3; i++) {
             ajouterNouvellePaire(LARGEUR_ECRAN + i * 220);
         }
@@ -186,6 +233,7 @@ public class PanneauJeu extends JPanel implements ActionListener {
             this.oiseau.activerInvincibiliteDeuxSecondes();
 
             this.projectiles.clear();
+            this.bonusListe.clear();
             if (!this.combatBoss) {
                 this.tuyaux.clear();
                 for (int i = 0; i < 3; i++) {
@@ -247,7 +295,15 @@ public class PanneauJeu extends JPanel implements ActionListener {
         }
     }
 
+    // Si l'oiseau possède un bouclier, il absorbe le choc sans perdre de vie
     private void gererChoc() {
+        if (this.oiseau.consommerBouclier()) {
+            this.oiseau.replacerApresChoc(110.0, 230.0);
+            this.dernierBonusTexte = "Bouclier brise ! Vie sauvee";
+            this.compteurMessageBonus = 55;
+            return;
+        }
+
         this.oiseau.perdreVie();
 
         if (this.score > this.meilleurScore) {
@@ -302,7 +358,14 @@ public class PanneauJeu extends JPanel implements ActionListener {
             return;
         }
 
-        double vitesseSol = this.niveauActuel.getVitesse();
+        // Facteur de vitesse : 0.6 si le bonus Ralentissement est actif, sinon 1.0
+        double facteurVitesse = 1.0;
+        if (this.framesRalentissement > 0) {
+            this.framesRalentissement--;
+            facteurVitesse = 0.6;
+        }
+
+        double vitesseSol = this.niveauActuel.getVitesse() * facteurVitesse;
         this.solX = this.solX - vitesseSol;
         if (this.solX <= -24) {
             this.solX = 0.0;
@@ -319,28 +382,49 @@ public class PanneauJeu extends JPanel implements ActionListener {
             this.oiseau.mettreAJour();
             Rectangle oiseauBox = this.oiseau.getHitbox();
 
+            // Gestion de l'apparition des bonus
+            if (this.framesAvantProchainBonus > 0) {
+                this.framesAvantProchainBonus--;
+            } else {
+                faireApparaitreBonus();
+            }
+
+            // Mise à jour et ramassage des bonus flottants
+            for (int i = this.bonusListe.size() - 1; i >= 0; i--) {
+                Bonus b = this.bonusListe.get(i);
+                b.mettreAJour();
+
+                if (oiseauBox.intersects(b.getHitbox())) {
+                    appliquerBonus(b.getType());
+                    this.bonusListe.remove(i);
+                } else {
+                    if (b.estHorsEcran()) {
+                        this.bonusListe.remove(i);
+                    }
+                }
+            }
+
             // --- MODE COMBAT CONTRE LE BOSS ---
             if (this.combatBoss && this.bossActuel != null) {
                 this.bossActuel.mettreAJour();
 
-                // Le boss tire un projectile lorsque son délai est écoulé
                 if (this.bossActuel.peutTirer()) {
                     this.projectiles.add(this.bossActuel.creerProjectile());
                 }
 
-                // Mise à jour des projectiles de la fin vers le début
                 for (int i = this.projectiles.size() - 1; i >= 0; i--) {
                     Projectile proj = this.projectiles.get(i);
-                    proj.mettreAJour();
+                    // On fait avancer le projectile selon le facteur de ralentissement
+                    for (int s = 0; s < 1; s++) {
+                        proj.mettreAJour();
+                    }
 
-                    // Collision projectile <-> oiseau
                     if (!this.oiseau.estInvincible() && oiseauBox.intersects(proj.getHitbox())) {
                         this.projectiles.remove(i);
                         gererChoc();
                         break;
                     }
 
-                    // Si le projectile dépasse l'oiseau sans le toucher, l'esquive blesse le boss !
                     if ((proj.getX() + proj.getLargeur()) < this.oiseau.getX()) {
                         this.bossActuel.subirDegats(1);
                         this.score = this.score + 2;
@@ -372,12 +456,26 @@ public class PanneauJeu extends JPanel implements ActionListener {
                     paire.mettreAJour();
 
                     Rectangle pieceBox = paire.getHitboxPiece();
-                    if (!pieceBox.isEmpty() && oiseauBox.intersects(pieceBox)) {
-                        paire.ramasserPiece();
-                        this.oiseau.gagnerPieces(1);
-                        this.piecesGagneesPartie++;
-                        this.dernierBonusTexte = "+1 Piece !";
-                        this.compteurMessageBonus = 35;
+                    if (!pieceBox.isEmpty()) {
+                        // Si l'aimant est actif et la pièce est assez proche de l'oiseau,
+                        // on vérifie le ramassage dans un rayon élargi autour de l'oiseau
+                        boolean ramasseParAimant = false;
+                        if (this.oiseau.aAimantActif()) {
+                            double dx = (pieceBox.x + pieceBox.width / 2.0) - (this.oiseau.getX() + this.oiseau.getLargeur() / 2.0);
+                            double dy = (pieceBox.y + pieceBox.height / 2.0) - (this.oiseau.getY() + this.oiseau.getHauteur() / 2.0);
+                            double distance = Math.hypot(dx, dy);
+                            if (distance <= 150.0) {
+                                ramasseParAimant = true;
+                            }
+                        }
+
+                        if (oiseauBox.intersects(pieceBox) || ramasseParAimant) {
+                            paire.ramasserPiece();
+                            this.oiseau.gagnerPieces(1);
+                            this.piecesGagneesPartie++;
+                            this.dernierBonusTexte = "+1 Piece !";
+                            this.compteurMessageBonus = 35;
+                        }
                     }
 
                     boolean depasseTuyau = (paire.getX() + paire.getLargeurTuyau()) < this.oiseau.getX();
@@ -398,7 +496,7 @@ public class PanneauJeu extends JPanel implements ActionListener {
 
                         this.tuyauxPassesNiveau++;
                         if (this.tuyauxPassesNiveau >= this.niveauActuel.getTuyauxObjectif()) {
-                            démarrerCombatBoss();
+                            demarrerCombatBoss();
                             break;
                         }
                     }
@@ -421,7 +519,6 @@ public class PanneauJeu extends JPanel implements ActionListener {
                 }
             }
 
-            // Collisions plafond et sol (valables en mode tuyaux et en mode boss)
             int limiteSolY = HAUTEUR_ECRAN - HAUTEUR_SOL - this.oiseau.getHauteur();
             if (this.oiseau.getY() < 0) {
                 this.oiseau.replacerApresChoc(this.oiseau.getX(), 0.0);
@@ -451,9 +548,13 @@ public class PanneauJeu extends JPanel implements ActionListener {
         g.setColor(this.niveauActuel.getCouleurCiel());
         g.fillRect(0, 0, LARGEUR_ECRAN, ySol);
 
-        // 2. Tuyaux ou Boss + Projectiles
+        // 2. Tuyaux, bonus et projectiles
         for (PaireTuyaux paire : this.tuyaux) {
             paire.dessiner(g);
+        }
+
+        for (Bonus b : this.bonusListe) {
+            b.dessiner(g);
         }
 
         if (this.combatBoss && this.bossActuel != null) {
@@ -496,6 +597,26 @@ public class PanneauJeu extends JPanel implements ActionListener {
         g.drawString(coeurs.toString(), 20, 35);
         g.drawString("Pieces : " + this.oiseau.getPieces(), 20, 58);
 
+        // Indicateurs de bonus actifs
+        int yIndicateur = 78;
+        g.setFont(new Font("SansSerif", Font.BOLD, 13));
+        if (this.oiseau.aBouclier()) {
+            g.setColor(new Color(120, 210, 255));
+            g.drawString("[Bouclier actif]", 20, yIndicateur);
+            yIndicateur += 16;
+        }
+        if (this.oiseau.aAimantActif()) {
+            g.setColor(new Color(255, 140, 220));
+            g.drawString("[Aimant : " + ((this.oiseau.getFramesAimant() + 59) / 60) + "s]", 20, yIndicateur);
+            yIndicateur += 16;
+        }
+        if (this.framesRalentissement > 0) {
+            g.setColor(new Color(110, 245, 215));
+            g.drawString("[Lent : " + ((this.framesRalentissement + 59) / 60) + "s]", 20, yIndicateur);
+        }
+
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("SansSerif", Font.BOLD, 16));
         g.drawString("NIV " + this.niveauActuel.getNumero(), LARGEUR_ECRAN - 95, 35);
         g.setFont(new Font("SansSerif", Font.PLAIN, 13));
         if (this.combatBoss && this.bossActuel != null) {
@@ -511,7 +632,7 @@ public class PanneauJeu extends JPanel implements ActionListener {
         if (!this.dernierBonusTexte.isEmpty()) {
             g.setColor(new Color(255, 245, 120));
             g.setFont(new Font("SansSerif", Font.BOLD, 18));
-            g.drawString(this.dernierBonusTexte, 75, 92);
+            g.drawString(this.dernierBonusTexte, 75, 105);
         }
 
         // 6. Écran "Prêt ?"
@@ -582,7 +703,7 @@ public class PanneauJeu extends JPanel implements ActionListener {
     }
 
     public static void main(String[] args) {
-        JFrame fenetre = new JFrame("Flappy Bird+ - Jour 8");
+        JFrame fenetre = new JFrame("Flappy Bird+ - Jour 9");
         fenetre.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         fenetre.setResizable(false);
 
